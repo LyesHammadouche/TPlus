@@ -1,0 +1,99 @@
+import type { ProviderName } from './types'
+
+// Detect if running inside Tauri
+const IS_TAURI = !!(window as any).__TAURI_INTERNALS__
+
+const STRICT_RULE = ' IMPORTANT: You are a direct text transformation API. You MUST output ONLY the final transformed raw text. Do NOT wrap your response in quotes, markdown blocks, or code blocks. Do NOT include ANY conversational text, greetings, explanations, or notes.'
+
+interface AICallParams {
+    provider: ProviderName
+    apiUrl: string
+    apiKey: string
+    model: string
+    systemPrompt: string
+    userText: string
+}
+
+export async function callAI(params: AICallParams): Promise<string> {
+    if (IS_TAURI) {
+        return callAITauri(params)
+    }
+    return callAIBrowser(params)
+}
+
+// Tauri backend call (Rust handles HTTP)
+async function callAITauri(params: AICallParams): Promise<string> {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return invoke<string>('call_ai', {
+        request: {
+            provider: params.provider,
+            api_url: params.apiUrl,
+            api_key: params.apiKey,
+            model: params.model,
+            system_prompt: params.systemPrompt,
+            user_text: params.userText,
+        }
+    })
+}
+
+// Browser fallback (fetch API directly — may hit CORS in some cases)
+async function callAIBrowser(params: AICallParams): Promise<string> {
+    const { provider, apiUrl, apiKey, model, systemPrompt, userText } = params
+    const fullSystemPrompt = systemPrompt + STRICT_RULE
+
+    let body: string
+    let headers: Record<string, string>
+
+    if (provider === 'Claude') {
+        body = JSON.stringify({
+            model,
+            system: fullSystemPrompt,
+            messages: [{ role: 'user', content: userText }],
+            max_tokens: 4096,
+            temperature: 0.5,
+        })
+        headers = {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+        }
+    } else {
+        body = JSON.stringify({
+            model,
+            messages: [
+                { role: 'system', content: fullSystemPrompt },
+                { role: 'user', content: userText },
+            ],
+            stream: false,
+            temperature: 0.5,
+        })
+        headers = {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json; charset=utf-8',
+        }
+        if (provider === 'OpenRouter') {
+            headers['HTTP-Referer'] = 'http://localhost'
+            headers['X-Title'] = 'MousePrompt'
+        }
+    }
+
+    const response = await fetch(apiUrl, { method: 'POST', headers, body })
+
+    if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`API Error ${response.status}: ${errorText.substring(0, 200)}`)
+    }
+
+    const data = await response.json()
+
+    if (provider === 'Claude') {
+        return data?.content?.[0]?.text || ''
+    } else {
+        return data?.choices?.[0]?.message?.content || ''
+    }
+}
+
+export function countWords(text: string): number {
+    const trimmed = text.trim().replace(/\s+/g, ' ')
+    return trimmed === '' ? 0 : trimmed.split(' ').length
+}
