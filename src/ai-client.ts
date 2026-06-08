@@ -14,6 +14,16 @@ interface AICallParams {
     userText: string
 }
 
+interface RefineAIParams {
+    provider: ProviderName
+    apiUrl: string
+    apiKey: string
+    model: string
+    systemPrompt: string
+    currentResult: string
+    feedback: string
+}
+
 export async function callAI(params: AICallParams): Promise<string> {
     if (IS_TAURI) {
         return callAITauri(params)
@@ -73,7 +83,7 @@ async function callAIBrowser(params: AICallParams): Promise<string> {
         }
         if (provider === 'OpenRouter') {
             headers['HTTP-Referer'] = 'http://localhost'
-            headers['X-Title'] = 'MousePrompt'
+            headers['X-Title'] = 'TPlus'
         }
     }
 
@@ -96,4 +106,84 @@ async function callAIBrowser(params: AICallParams): Promise<string> {
 export function countWords(text: string): number {
     const trimmed = text.trim().replace(/\s+/g, ' ')
     return trimmed === '' ? 0 : trimmed.split(' ').length
+}
+
+export async function refineAI(params: RefineAIParams): Promise<string> {
+    if (IS_TAURI) {
+        const { invoke } = await import('@tauri-apps/api/core')
+        return invoke<string>('call_ai_refine', {
+            request: {
+                provider: params.provider,
+                api_url: params.apiUrl,
+                api_key: params.apiKey,
+                model: params.model,
+                system_prompt: params.systemPrompt,
+                current_result: params.currentResult,
+                feedback: params.feedback,
+            }
+        })
+    }
+    return refineAIBrowser(params)
+}
+
+async function refineAIBrowser(params: RefineAIParams): Promise<string> {
+    const { provider, apiUrl, apiKey, model, systemPrompt, currentResult, feedback } = params
+    const fullSystemPrompt = systemPrompt + STRICT_RULE
+
+    let body: string
+    let headers: Record<string, string>
+
+    if (provider === 'Claude') {
+        body = JSON.stringify({
+            model,
+            system: fullSystemPrompt,
+            messages: [
+                { role: 'user', content: currentResult },
+                { role: 'assistant', content: currentResult },
+                { role: 'user', content: feedback },
+            ],
+            max_tokens: 4096,
+            temperature: 0.5,
+        })
+        headers = {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+        }
+    } else {
+        body = JSON.stringify({
+            model,
+            messages: [
+                { role: 'system', content: fullSystemPrompt },
+                { role: 'user', content: currentResult },
+                { role: 'assistant', content: currentResult },
+                { role: 'user', content: feedback },
+            ],
+            stream: false,
+            temperature: 0.5,
+        })
+        headers = {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json; charset=utf-8',
+        }
+        if (provider === 'OpenRouter') {
+            headers['HTTP-Referer'] = 'http://localhost'
+            headers['X-Title'] = 'TPlus'
+        }
+    }
+
+    const response = await fetch(apiUrl, { method: 'POST', headers, body })
+
+    if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`API Error ${response.status}: ${errorText.substring(0, 200)}`)
+    }
+
+    const data = await response.json()
+
+    if (provider === 'Claude') {
+        return data?.content?.[0]?.text || ''
+    } else {
+        return data?.choices?.[0]?.message?.content || ''
+    }
 }

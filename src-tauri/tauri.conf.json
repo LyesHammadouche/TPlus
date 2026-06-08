@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Mouse Prompt",
+  "productName": "TPlus",
   "version": "0.1.0",
-  "identifier": "com.mouseprompt.app",
+  "identifier": "com.tplus.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Mouse Prompt",
+        "title": "TPlus",
         "width": 600,
         "height": 500,
         "resizable": true,
@@ -21,7 +21,8 @@
         "decorations": true,
         "transparent": false,
         "visible": false,
-        "skipTaskbar": true
+        "skipTaskbar": true,
+        "minimizable": false
       },
       {
         "label": "overlay",
@@ -36,11 +37,12 @@
         "visible": false,
         "skipTaskbar": true,
         "focus": true,
+        "shadow": false,
         "url": "/overlay.html"
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' ipc:;"
     }
   },
   "bundle": {

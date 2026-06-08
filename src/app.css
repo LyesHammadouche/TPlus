@@ -1,41 +1,52 @@
-/* ===== Mouse Prompt — Design System ===== */
+/* ===== TPlus — Design System ===== */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 /* === Theme Tokens === */
 :root,
 [data-theme="light"] {
-  --bg-primary: #F0F0F0;
-  --bg-secondary: #E6E6E6;
-  --bg-input: #E0E0E0;
-  --bg-hover: #D8D8D8;
+  --bg-primary: #FAFAFA;
+  --bg-secondary: #F4F4F6;
+  --bg-input: #EEEEF0;
+  --bg-hover: #E5E5EA;
   --text-primary: #1A1A1A;
   --text-secondary: #555555;
-  --text-muted: #888888;
-  --accent: #DB85A6;
-  --accent-hover: #C4708F;
-  --accent-text: #FFFFFF;
-  --separator: #D0D0D0;
-  --shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.10);
+  --text-muted: #999999;
+  --accent: hsl(78, 100%, 42%);
+  --accent-hover: hsl(78, 100%, 35%);
+  --accent-text: #050505;
+  --separator: #E5E5EA;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.12);
   --radius: 12px;
   --radius-sm: 8px;
   --radius-xs: 6px;
+
 }
 
 [data-theme="dark"] {
-  --bg-primary: #1A1A1A;
-  --bg-secondary: #2A2A2A;
-  --bg-input: #333333;
-  --bg-hover: #3A3A3A;
+  --bg-primary: #0D0D0E;
+  --bg-secondary: #161618;
+  --bg-input: #1E1E21;
+  --bg-hover: #252528;
   --text-primary: #FFFFFF;
   --text-secondary: #888888;
   --text-muted: #555555;
-  --accent: #DB85A6;
-  --accent-hover: #E59AB8;
-  --accent-text: #FFFFFF;
-  --separator: #333333;
-  --shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --accent: hsl(333, 88%, 81%);
+  --accent-hover: hsl(333, 90%, 72%);
+  --accent-text: #0D0D0E;
+  --separator: #252528;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.8);
+
+}
+
+
+.window-wrapper {
+  padding: 10px;
+  background: transparent;
+  width: 100%;
+  height: max-content;
+  box-sizing: border-box;
 }
 
 /* === Reset === */
@@ -107,6 +118,13 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
+}
+
+input,
+select,
+textarea,
+[contenteditable] {
+  user-select: text;
 }
 
 textarea {
@@ -300,4 +318,13 @@ label {
 #app {
   height: 100vh;
   width: 100vw;
+}
+
+/* === App Logo Icon === */
+.app-logo {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-right: 6px;
 }
