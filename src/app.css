@@ -1,43 +1,114 @@
 /* ===== TPlus — Design System ===== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/*
+ * Inter is no longer shipped (no network fetch). Legacy "Inter" references
+ * in components resolve to the platform UI font via these local() aliases.
+ */
+@font-face {
+  font-family: "Inter";
+  font-weight: 400;
+  src: local("Segoe UI Variable Text"), local("Segoe UI"), local("Helvetica Neue"), local("Arial");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-weight: 500;
+  src: local("Segoe UI Variable Text Semibold"), local("Segoe UI Semibold"), local("Helvetica Neue Medium"), local("Arial");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-weight: 600;
+  src: local("Segoe UI Semibold"), local("Helvetica Neue Medium"), local("Arial Bold");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-weight: 700;
+  src: local("Segoe UI Bold"), local("Helvetica Neue Bold"), local("Arial Bold");
+}
 
 /* === Theme Tokens === */
 :root,
 [data-theme="light"] {
-  --bg-primary: #FAFAFA;
-  --bg-secondary: #F4F4F6;
-  --bg-input: #EEEEF0;
-  --bg-hover: #E5E5EA;
-  --text-primary: #1A1A1A;
-  --text-secondary: #555555;
-  --text-muted: #999999;
-  --accent: hsl(78, 100%, 42%);
-  --accent-hover: hsl(78, 100%, 35%);
-  --accent-text: #050505;
-  --separator: #E5E5EA;
-  --shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.12);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --radius-xs: 6px;
+  /* Typography */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "Cascadia Code", ui-monospace, "SF Mono", "JetBrains Mono", Consolas, monospace;
 
+  /* Surfaces — warm neutrals, not sterile white */
+  --bg-primary: #FBFAF8;
+  --bg-secondary: #F3F1EC;
+  --bg-input: #F1EFE9;
+  --bg-hover: #EAE7E0;
+  --bg-elevated: #FFFFFF;
+
+  /* Text */
+  --text-primary: #21201D;
+  --text-secondary: #5F5C55;
+  --text-muted: #9A958A;
+
+  /* Accent — single muted teal across both themes */
+  --accent: #0D9488;
+  --accent-hover: #0B7E74;
+  --accent-text: #FFFFFF;
+  --accent-soft: rgba(13, 148, 136, 0.10);
+
+  /* Lines */
+  --separator: #E8E5DE;
+  --border-color: var(--separator);
+  --border-strong: #DBD7CC;
+
+  /* Status */
+  --error: #DC2626;
+
+  /* Depth */
+  --shadow: 0 1px 2px rgba(42, 38, 28, 0.04), 0 4px 14px rgba(42, 38, 28, 0.06);
+  --shadow-lg: 0 1px 3px rgba(42, 38, 28, 0.08), 0 8px 24px rgba(42, 38, 28, 0.14);
+  --edge-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  /* Shape */
+  --radius: 10px;
+  --radius-sm: 7px;
+  --radius-xs: 5px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 160ms;
+  --dur-slow: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-theme="dark"] {
-  --bg-primary: #0D0D0E;
-  --bg-secondary: #161618;
-  --bg-input: #1E1E21;
-  --bg-hover: #252528;
-  --text-primary: #FFFFFF;
-  --text-secondary: #888888;
-  --text-muted: #555555;
-  --accent: hsl(333, 88%, 81%);
-  --accent-hover: hsl(333, 90%, 72%);
-  --accent-text: #0D0D0E;
-  --separator: #252528;
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.8);
+  /* Surfaces — elevated charcoal, not flat black */
+  --bg-primary: #131418;
+  --bg-secondary: #1A1C21;
+  --bg-input: #1E2026;
+  --bg-hover: #24262D;
+  --bg-elevated: #181A1F;
 
+  /* Text */
+  --text-primary: #E9EAEC;
+  --text-secondary: #9DA2AA;
+  --text-muted: #5F646C;
+
+  /* Accent */
+  --accent: #2DD4BF;
+  --accent-hover: #5EEAD4;
+  --accent-text: #07211D;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+
+  /* Lines */
+  --separator: #262930;
+  --border-color: var(--separator);
+  --border-strong: #31353D;
+
+  /* Status */
+  --error: #F87171;
+
+  /* Depth — soft ring + top-edge glow keeps cards off the background */
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 2px 8px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.55);
+  --edge-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 
@@ -60,7 +131,7 @@
 
 html,
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-primary);
@@ -73,11 +144,12 @@ body {
 
 /* === Typography === */
 .section-header {
-  font-size: 11px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
 }
 
 .text-secondary {
@@ -92,9 +164,10 @@ body {
 
 /* === Card === */
 .card {
-  background: var(--bg-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), var(--edge-highlight);
   overflow: hidden;
 }
 
@@ -102,22 +175,23 @@ body {
 input,
 select,
 textarea {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--text-primary);
   background: var(--bg-input);
-  border: 1px solid transparent;
+  border: 1px solid var(--separator);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
   outline: none;
   width: 100%;
-  transition: border-color 100ms ease;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 input,
@@ -125,6 +199,11 @@ select,
 textarea,
 [contenteditable] {
   user-select: text;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
 }
 
 textarea {
@@ -143,14 +222,14 @@ select {
 
 /* === Buttons === */
 .btn {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
   border: none;
   border-radius: var(--radius-sm);
   padding: 8px 16px;
   cursor: pointer;
-  transition: transform 60ms ease-in-out, background 100ms ease, opacity 100ms ease;
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease), opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -158,26 +237,39 @@ select {
   white-space: nowrap;
 }
 
-.btn:active {
-  transform: scale(0.97);
+.btn:hover {
+  transform: scale(1.01);
 }
 
-.btn-accent {
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.btn-accent,
+.btn-primary {
   background: var(--accent);
   color: var(--accent-text);
 }
 
-.btn-accent:hover {
+.btn-accent:hover,
+.btn-primary:hover {
   background: var(--accent-hover);
 }
 
 .btn-secondary {
   background: var(--bg-secondary);
+  border: 1px solid var(--separator);
   color: var(--text-primary);
 }
 
 .btn-secondary:hover {
   background: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 
 .btn-sm {
@@ -200,41 +292,42 @@ select {
 /* === Toggle Switch === */
 .toggle {
   position: relative;
-  width: 40px;
+  width: 38px;
   height: 22px;
   appearance: none;
-  background: var(--bg-input);
+  background: var(--bg-hover);
+  border: 1px solid var(--separator);
   border-radius: 11px;
   cursor: pointer;
-  transition: background 150ms ease;
-  border: none;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
   flex-shrink: 0;
 }
 
 .toggle::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2px;
+  left: 2px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: var(--text-muted);
-  transition: transform 150ms ease, background 150ms ease;
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 
 .toggle:checked {
   background: var(--accent);
+  border-color: var(--accent);
 }
 
 .toggle:checked::after {
-  transform: translateX(18px);
+  transform: translateX(16px);
   background: var(--accent-text);
 }
 
 /* === Scrollbar === */
 ::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -242,8 +335,12 @@ select {
 }
 
 ::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
-  border-radius: 2px;
 }
 
 /* === Animations === */
@@ -260,7 +357,7 @@ select {
 @keyframes scaleIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.98);
   }
 
   to {
@@ -272,7 +369,7 @@ select {
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 
   to {
@@ -284,7 +381,7 @@ select {
 @keyframes slideDown {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
 
   to {
@@ -294,15 +391,15 @@ select {
 }
 
 .anim-scale-in {
-  animation: scaleIn 120ms ease-out;
+  animation: scaleIn var(--dur) var(--ease);
 }
 
 .anim-slide-up {
-  animation: slideUp 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp var(--dur-slow) var(--ease);
 }
 
 .anim-fade-in {
-  animation: fadeIn 120ms ease-out;
+  animation: fadeIn var(--dur) var(--ease);
 }
 
 /* === Label === */
