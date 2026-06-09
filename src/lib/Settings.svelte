@@ -24,6 +24,14 @@
   import { enable as enableAutostart, disable as disableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
+  import {
+    getLocalLlmStatus,
+    downloadLocalModel,
+    startLocalLlm,
+    stopLocalLlm,
+  } from "./local-llm";
+  import type { LocalLlmStatus, LocalLlmProgress } from "../types";
 
   let activeProvider: ProviderName = $settings.provider;
   let apiKey = $settings.providers[activeProvider].apiKey;
@@ -41,6 +49,78 @@
   let historyRetention: HistoryRetention =
     $settings.historyRetention ?? "never";
   let testStatus = "";
+
+  // === Local LLM State ===
+  let localAutoStart = $settings.localAutoStart ?? false;
+  let localStatus: LocalLlmStatus = {
+    status: "stopped",
+    progress: 0,
+    model: "",
+    error: "",
+    downloaded: false,
+  };
+  let localBusy = false;
+  let localDownload: LocalLlmProgress | null = null;
+
+  $: localStatusLabel =
+    localStatus.status === "running" ? "🟢 Running"
+    : localStatus.status === "starting" ? "⏳ Starting…"
+    : localStatus.status === "downloading" ? "⬇ Downloading…"
+    : localStatus.status === "error" ? "⚠ Error"
+    : "⬤ Stopped";
+
+  // Refresh status whenever the Local provider / selected model changes
+  $: if (activeProvider === "Local" && model) refreshLocalStatus();
+
+  async function refreshLocalStatus() {
+    if (activeProvider !== "Local") return;
+    try {
+      localStatus = await getLocalLlmStatus(model);
+    } catch {}
+  }
+
+  async function handleDownloadModel() {
+    localBusy = true;
+    localDownload = { phase: "model", downloaded: 0, total: 0, percent: 0 };
+    try {
+      await downloadLocalModel(model);
+      showToast("Model downloaded");
+    } catch (e) {
+      showToast(`Download failed: ${String(e).substring(0, 60)}`, 4000);
+    }
+    localBusy = false;
+    localDownload = null;
+    await refreshLocalStatus();
+  }
+
+  async function toggleLocalLlm() {
+    localBusy = true;
+    try {
+      if (localStatus.status === "running") {
+        await stopLocalLlm();
+      } else {
+        localStatus = { ...localStatus, status: "starting" };
+        await startLocalLlm(model);
+      }
+    } catch (e) {
+      showToast(String(e).substring(0, 80), 4000);
+    }
+    localBusy = false;
+    localDownload = null;
+    await refreshLocalStatus();
+  }
+
+  onMount(() => {
+    refreshLocalStatus();
+    const statusPoll = setInterval(refreshLocalStatus, 3000);
+    const unlisten = listen<LocalLlmProgress>("local-llm-progress", (e) => {
+      localDownload = e.payload;
+    });
+    return () => {
+      clearInterval(statusPoll);
+      unlisten.then((f) => f());
+    };
+  });
 
   // === Shortcut Recorder State ===
   let isRecording = false;
@@ -203,6 +283,7 @@
       startWithWindows,
       startHidden,
       closeOnClickOutside,
+      localAutoStart,
     }));
     setTheme(isDark ? "dark" : "light");
     setLanguage(lang);
@@ -263,11 +344,13 @@
         {/each}
       </select>
 
-      <label>{t($currentLanguage, "apiKey")}</label>
-      <input type="password" bind:value={apiKey} placeholder="sk-..." />
+      {#if activeProvider !== "Local"}
+        <label>{t($currentLanguage, "apiKey")}</label>
+        <input type="password" bind:value={apiKey} placeholder="sk-..." />
 
-      <label>{t($currentLanguage, "apiUrl")}</label>
-      <input type="text" bind:value={apiUrl} />
+        <label>{t($currentLanguage, "apiUrl")}</label>
+        <input type="text" bind:value={apiUrl} />
+      {/if}
 
       <label>{t($currentLanguage, "modelName")}</label>
       {#if PROVIDER_MODELS[activeProvider]?.length > 0}
@@ -301,6 +384,50 @@
         {/if}
       {:else}
         <input type="text" bind:value={model} placeholder="Enter model ID..." />
+      {/if}
+
+      {#if activeProvider === "Local"}
+        <div class="local-panel">
+          <div class="local-status-row">
+            <span class="local-status">{localStatusLabel}</span>
+            {#if localStatus.downloaded}
+              <button
+                class="btn btn-secondary btn-sm"
+                disabled={localBusy || localStatus.status === "downloading"}
+                on:click={toggleLocalLlm}
+              >
+                {localStatus.status === "running" ? "Stop" : localBusy ? "Working…" : "Start"}
+              </button>
+            {/if}
+          </div>
+
+          {#if !localStatus.downloaded && localStatus.status !== "downloading"}
+            <button class="btn btn-accent btn-sm" disabled={localBusy} on:click={handleDownloadModel}>
+              Download Model
+            </button>
+            <span class="hint">Runs fully offline on this machine — no API key needed.</span>
+          {/if}
+
+          {#if localDownload && (localBusy || localStatus.status === "downloading")}
+            <div class="progress-track">
+              <div class="progress-fill" style="width: {localDownload.percent}%"></div>
+            </div>
+            <span class="hint">
+              {localDownload.phase === "binary"
+                ? "Downloading llama.cpp runtime"
+                : "Downloading model"} — {localDownload.percent}%
+            </span>
+          {/if}
+
+          {#if localStatus.status === "error" && localStatus.error}
+            <span class="hint local-error">{localStatus.error}</span>
+          {/if}
+
+          <label class="toggle-row">
+            <span>Start local model when TPlus launches</span>
+            <input type="checkbox" class="toggle" bind:checked={localAutoStart} />
+          </label>
+        </div>
       {/if}
     </div>
 
@@ -668,5 +795,47 @@
     font-size: 10px;
     color: var(--text-muted);
     line-height: 1.4;
+  }
+
+  /* === Local LLM Panel === */
+  .local-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border-radius: var(--radius-sm);
+  }
+
+  .local-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .local-status {
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .local-error {
+    color: #e5534b;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: var(--bg-secondary);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 200ms ease;
   }
 </style>

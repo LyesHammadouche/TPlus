@@ -218,6 +218,7 @@ export function movePrompt(from: number, to: number) {
 const defaultSettings: AppSettings = {
     provider: 'DeepSeek',
     providers: {
+        'Local': { name: 'Local', apiUrl: PROVIDER_DEFAULTS.Local.apiUrl, apiKey: '', model: PROVIDER_DEFAULTS.Local.model },
         'Ollama': { name: 'Ollama', apiUrl: PROVIDER_DEFAULTS.Ollama.apiUrl, apiKey: '', model: PROVIDER_DEFAULTS.Ollama.model },
         'DeepSeek': { name: 'DeepSeek', apiUrl: PROVIDER_DEFAULTS.DeepSeek.apiUrl, apiKey: '', model: PROVIDER_DEFAULTS.DeepSeek.model },
         'Claude': { name: 'Claude', apiUrl: PROVIDER_DEFAULTS.Claude.apiUrl, apiKey: '', model: PROVIDER_DEFAULTS.Claude.model },
@@ -234,6 +235,7 @@ const defaultSettings: AppSettings = {
     startHidden: true,
     closeOnClickOutside: true,
     historyRetention: 'never',
+    localAutoStart: false,
 }
 
 const storedSettings = loadFromStorage<AppSettings>('mp_settings', defaultSettings)

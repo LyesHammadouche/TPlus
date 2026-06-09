@@ -49,4 +49,15 @@ listen('request-sync', () => {
   emit('tabs-sync', get(promptTabs)).catch(() => {})
 })
 
+// Auto-start the integrated local LLM on launch if the user opted in.
+// Fire-and-forget: a failure here must never block app startup.
+{
+  const s = get(settings)
+  if (s.localAutoStart && (window as any).__TAURI_INTERNALS__) {
+    import('./lib/local-llm')
+      .then(({ startLocalLlm }) => startLocalLlm(s.providers.Local.model))
+      .catch((e) => console.warn('Local LLM auto-start failed:', e))
+  }
+}
+
 export default app

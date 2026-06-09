@@ -1,3 +1,5 @@
+mod local_llm;
+
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -696,7 +698,12 @@ pub fn run() {
             check_nav,
             paste_in_source,
             register_hotkey,
-            register_mouse_hotkey
+            register_mouse_hotkey,
+            local_llm::download_model,
+            local_llm::start_local_llm,
+            local_llm::stop_local_llm,
+            local_llm::check_local_llm,
+            local_llm::get_local_model_path
         ])
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -820,6 +827,7 @@ pub fn run() {
                             }
                         }
                         "quit" => {
+                            local_llm::shutdown();
                             app.exit(0);
                         }
                         _ => {}

@@ -6,9 +6,10 @@ export interface ProviderConfig {
   model: string
 }
 
-export type ProviderName = 'Ollama' | 'DeepSeek' | 'Claude' | 'OpenAI' | 'OpenRouter' | 'z.AI' | 'Custom'
+export type ProviderName = 'Local' | 'Ollama' | 'DeepSeek' | 'Claude' | 'OpenAI' | 'OpenRouter' | 'z.AI' | 'Custom'
 
 export const PROVIDER_DEFAULTS: Record<ProviderName, { apiUrl: string; model: string }> = {
+  'Local': { apiUrl: 'http://localhost:18394/v1/chat/completions', model: 'gemma-3-4b-it-q4km' },
   'Ollama': { apiUrl: 'http://localhost:11434/v1/chat/completions', model: 'llama3.2' },
   'DeepSeek': { apiUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat' },
   'Claude': { apiUrl: 'https://api.anthropic.com/v1/messages', model: 'claude-3-5-sonnet-latest' },
@@ -20,6 +21,10 @@ export const PROVIDER_DEFAULTS: Record<ProviderName, { apiUrl: string; model: st
 
 // Curated model options per provider: cost-efficient → highest quality
 export const PROVIDER_MODELS: Record<ProviderName, { id: string; label: string }[]> = {
+  'Local': [
+    { id: 'gemma-3-4b-it-q4km', label: 'Gemma 3 4B Q4_K_M — ~2.5GB, recommended' },
+    { id: 'gemma-3-4b-it-q8', label: 'Gemma 3 4B Q8_0 — ~4.5GB, higher quality' },
+  ],
   'Ollama': [
     { id: 'llama3.2', label: 'Llama 3.2 — fast, general purpose' },
     { id: 'llama3.1', label: 'Llama 3.1 — larger, better reasoning' },
@@ -59,7 +64,7 @@ export const PROVIDER_MODELS: Record<ProviderName, { id: string; label: string }
   'Custom': [],
 }
 
-export const PROVIDER_NAMES: ProviderName[] = ['Ollama', 'DeepSeek', 'Claude', 'OpenAI', 'OpenRouter', 'z.AI', 'Custom']
+export const PROVIDER_NAMES: ProviderName[] = ['Local', 'Ollama', 'DeepSeek', 'Claude', 'OpenAI', 'OpenRouter', 'z.AI', 'Custom']
 
 // === Prompt Types ===
 export interface Prompt {
@@ -84,6 +89,23 @@ export interface AppSettings {
   startHidden: boolean
   closeOnClickOutside: boolean
   historyRetention: HistoryRetention
+  localAutoStart: boolean
+}
+
+// === Local LLM ===
+export interface LocalLlmStatus {
+  status: 'stopped' | 'downloading' | 'starting' | 'running' | 'error'
+  progress: number
+  model: string
+  error: string
+  downloaded: boolean
+}
+
+export interface LocalLlmProgress {
+  phase: 'model' | 'binary'
+  downloaded: number
+  total: number
+  percent: number
 }
 
 // === View Types ===

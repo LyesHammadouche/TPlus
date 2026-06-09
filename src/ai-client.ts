@@ -31,9 +31,18 @@ export async function callAI(params: AICallParams): Promise<string> {
     return callAIBrowser(params)
 }
 
+// Local provider: make sure the bundled llama.cpp server is running
+// (restarts it transparently after an idle auto-stop)
+async function ensureLocalProvider(provider: ProviderName, model: string) {
+    if (provider !== 'Local' || !IS_TAURI) return
+    const { ensureLocalLlm } = await import('./lib/local-llm')
+    await ensureLocalLlm(model)
+}
+
 // Tauri backend call (Rust handles HTTP)
 async function callAITauri(params: AICallParams): Promise<string> {
     const { invoke } = await import('@tauri-apps/api/core')
+    await ensureLocalProvider(params.provider, params.model)
     return invoke<string>('call_ai', {
         request: {
             provider: params.provider,
@@ -111,6 +120,7 @@ export function countWords(text: string): number {
 export async function refineAI(params: RefineAIParams): Promise<string> {
     if (IS_TAURI) {
         const { invoke } = await import('@tauri-apps/api/core')
+        await ensureLocalProvider(params.provider, params.model)
         return invoke<string>('call_ai_refine', {
             request: {
                 provider: params.provider,
