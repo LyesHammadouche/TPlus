@@ -8,13 +8,14 @@ export type TranslationKey =
     | 'recipes' | 'instructions' | 'recipeTitle' | 'systemPrompt' | 'chars'
     | 'addNew' | 'duplicate' | 'remove' | 'save' | 'saveExit' | 'saved' | 'deleted' | 'duplicated'
     | 'clickToCopy' | 'escToCancel' | 'copy' | 'replace' | 'retry' | 'back'
-    | 'copied' | 'replaced' | 'words' | 'analyzing'
+    | 'copied' | 'replaced' | 'words' | 'charsShort' | 'analyzing'
     | 'tabs' | 'addTab' | 'renameTab' | 'deleteTab' | 'tabName'
     | 'history' | 'lastResult' | 'noHistory' | 'historyCleared'
     | 'historyRetention' | 'retention1h' | 'retention1d' | 'retentionNever' | 'clearHistory'
     | 'refine' | 'refinePlaceholder'
     | 'close'
     | 'customPromptPlaceholder'
+    | 'startHidden' | 'closeOnClickOutside'
 
 const translations: Record<Language, Record<TranslationKey, string>> = {
     fr: {
@@ -78,6 +79,9 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
         refinePlaceholder: 'Affiner ou ajuster le résultat...',
         close: 'Fermer',
         customPromptPlaceholder: 'Prompt personnalisé…',
+        charsShort: 'car.',
+        startHidden: 'Démarrer masqué',
+        closeOnClickOutside: 'Fermer au clic extérieur',
     },
     en: {
         chooseAction: 'CHOOSE AN ACTION',
@@ -140,6 +144,9 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
         refinePlaceholder: 'Refine or adjust the result...',
         close: 'Close',
         customPromptPlaceholder: 'Custom prompt…',
+        charsShort: 'chars',
+        startHidden: 'Start Hidden',
+        closeOnClickOutside: 'Close on Click Outside',
     },
     es: {
         chooseAction: 'ELIGE UNA ACCIÓN',
@@ -202,6 +209,9 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
         refinePlaceholder: 'Refinar o ajustar el resultado...',
         close: 'Cerrar',
         customPromptPlaceholder: 'Prompt personalizado…',
+        charsShort: 'car.',
+        startHidden: 'Iniciar oculto',
+        closeOnClickOutside: 'Cerrar al clic fuera',
     },
     cn: {
         chooseAction: '选择操作',
@@ -264,6 +274,9 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
         refinePlaceholder: '优化或调整结果...',
         close: '关闭',
         customPromptPlaceholder: '自定义提示词…',
+        charsShort: '字符',
+        startHidden: '启动时隐藏',
+        closeOnClickOutside: '点击外部关闭',
     },
 }
 

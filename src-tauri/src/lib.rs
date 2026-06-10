@@ -58,89 +58,68 @@ struct AiRefineRequest {
 
 struct StoredClipboard(Mutex<String>);
 
-#[tauri::command]
-async fn call_ai(request: AiRequest) -> Result<String, String> {
-    let client = reqwest::Client::builder()
+// Shared HTTP client builder — avoids recreating the client on every call.
+fn build_http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
+        .connect_timeout(std::time::Duration::from_secs(10))
         .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+        .map_err(|e| format!("Failed to create HTTP client: {}", e))
+}
 
-    log::info!("call_ai: provider={}, model={}, url={}", request.provider, request.model, request.api_url);
-
-    let (body, headers) = if request.provider == "Claude" {
+// Shared logic to build request body + headers from a system prompt and messages.
+fn build_request_parts(
+    provider: &str,
+    api_key: &str,
+    model: &str,
+    system_prompt: &str,
+    user_messages: Vec<ChatMessage>,
+) -> Result<(String, HashMap<String, String>), String> {
+    if provider == "Claude" {
         let payload = ClaudePayload {
-            model: request.model.clone(),
-            system: format!("{} IMPORTANT: You are a direct text transformation API. You MUST output ONLY the final transformed raw text. Do NOT wrap your response in quotes, markdown blocks, or code blocks. Do NOT include ANY conversational text, greetings, explanations, or notes.", request.system_prompt),
-            messages: vec![ChatMessage {
-                role: "user".to_string(),
-                content: request.user_text.clone(),
-            }],
+            model: model.to_string(),
+            system: system_prompt.to_string(),
+            messages: user_messages,
             max_tokens: 4096,
             temperature: 0.5,
         };
-
         let mut h = HashMap::new();
-        h.insert("x-api-key", request.api_key.clone());
-        h.insert("anthropic-version", "2023-06-01".to_string());
-        h.insert("content-type", "application/json".to_string());
-
-        (serde_json::to_string(&payload).map_err(|e| e.to_string())?, h)
+        h.insert("x-api-key".to_string(), api_key.to_string());
+        h.insert("anthropic-version".to_string(), "2023-06-01".to_string());
+        h.insert("content-type".to_string(), "application/json".to_string());
+        Ok((serde_json::to_string(&payload).map_err(|e| e.to_string())?, h))
     } else {
-        let system_prompt = format!("{} IMPORTANT: You are a direct text transformation API. You MUST output ONLY the final transformed raw text. Do NOT wrap your response in quotes, markdown blocks, or code blocks. Do NOT include ANY conversational text, greetings, explanations, or notes.", request.system_prompt);
-
+        // For OpenAI-compatible APIs, prepend system prompt as a system message
+        let mut messages = vec![ChatMessage {
+            role: "system".to_string(),
+            content: system_prompt.to_string(),
+        }];
+        messages.extend(user_messages);
         let payload = OpenAIPayload {
-            model: request.model.clone(),
-            messages: vec![
-                ChatMessage {
-                    role: "system".to_string(),
-                    content: system_prompt,
-                },
-                ChatMessage {
-                    role: "user".to_string(),
-                    content: request.user_text.clone(),
-                },
-            ],
+            model: model.to_string(),
+            messages,
             stream: false,
             temperature: 0.5,
         };
-
         let mut h = HashMap::new();
-        h.insert("Authorization", format!("Bearer {}", request.api_key));
-        h.insert("Content-Type", "application/json; charset=utf-8".to_string());
-        if request.provider == "OpenRouter" {
-            h.insert("HTTP-Referer", "http://localhost".to_string());
-            h.insert("X-Title", "TPlus".to_string());
+        h.insert("Authorization".to_string(), format!("Bearer {}", api_key));
+        h.insert("Content-Type".to_string(), "application/json; charset=utf-8".to_string());
+        if provider == "OpenRouter" {
+            h.insert("HTTP-Referer".to_string(), "http://localhost".to_string());
+            h.insert("X-Title".to_string(), "TPlus".to_string());
         }
-
-        (serde_json::to_string(&payload).map_err(|e| e.to_string())?, h)
-    };
-
-    let mut req = client.post(&request.api_url);
-    for (k, v) in &headers {
-        req = req.header(*k, v);
+        Ok((serde_json::to_string(&payload).map_err(|e| e.to_string())?, h))
     }
+}
 
-    let response = req
-        .body(body)
-        .send()
-        .await
-        .map_err(|e| format!("Request failed: {}", e))?;
-
-    let status = response.status();
-    let response_text = response.text().await.map_err(|e| e.to_string())?;
-
-    if !status.is_success() {
-        return Err(format!("API Error {}: {}", status.as_u16(), &response_text[..200.min(response_text.len())]));
-    }
-
-    let json: serde_json::Value = serde_json::from_str(&response_text).map_err(|e| e.to_string())?;
-
-    let result = if request.provider == "Claude" {
+// Shared logic to extract the result text from an API response.
+fn extract_api_result(provider: &str, response_text: &str) -> Result<String, String> {
+    let json: serde_json::Value = serde_json::from_str(response_text).map_err(|e| e.to_string())?;
+    let result = if provider == "Claude" {
         json["content"][0]["text"].as_str().unwrap_or("").to_string()
     } else {
         json["choices"][0]["message"]["content"].as_str().unwrap_or("").to_string()
     };
-
     if result.is_empty() {
         Err(format!("Empty response from API: {}", &response_text[..300.min(response_text.len())]))
     } else {
@@ -148,88 +127,65 @@ async fn call_ai(request: AiRequest) -> Result<String, String> {
     }
 }
 
+// Shared logic to send an HTTP request and return the parsed result.
+async fn send_and_parse(client: &reqwest::Client, url: &str, body: String, headers: HashMap<String, String>, provider: &str) -> Result<String, String> {
+    let mut req = client.post(url);
+    for (k, v) in &headers {
+        req = req.header(k.as_str(), v.as_str());
+    }
+    let response = req.body(body).send().await.map_err(|e| format!("Request failed: {}", e))?;
+    let status = response.status();
+    let response_text = response.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(format!("API Error {}: {}", status.as_u16(), &response_text[..200.min(response_text.len())]));
+    }
+    extract_api_result(provider, &response_text)
+}
+
+#[tauri::command]
+async fn call_ai(request: AiRequest) -> Result<String, String> {
+    let client = build_http_client()?;
+
+    log::info!("call_ai: provider={}, model={}, url={}", request.provider, request.model, request.api_url);
+
+    let system_prompt = format!("{} IMPORTANT: You are a direct text transformation API. You MUST output ONLY the final transformed raw text. Do NOT wrap your response in quotes, markdown blocks, or code blocks. Do NOT include ANY conversational text, greetings, explanations, or notes.", request.system_prompt);
+
+    let (body, headers) = build_request_parts(
+        &request.provider,
+        &request.api_key,
+        &request.model,
+        &system_prompt,
+        vec![ChatMessage {
+            role: "user".to_string(),
+            content: request.user_text.clone(),
+        }],
+    )?;
+
+    send_and_parse(&client, &request.api_url, body, headers, &request.provider).await
+}
+
 #[tauri::command]
 async fn call_ai_refine(request: AiRefineRequest) -> Result<String, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+    let client = build_http_client()?;
 
     log::info!("call_ai_refine: provider={}, model={}", request.provider, request.model);
 
     let strict_suffix = " IMPORTANT: You are a direct text transformation API. You MUST output ONLY the final transformed raw text. Do NOT wrap your response in quotes, markdown blocks, or code blocks. Do NOT include ANY conversational text, greetings, explanations, or notes.";
     let full_system = format!("{}{}", request.system_prompt, strict_suffix);
 
-    let (body, headers) = if request.provider == "Claude" {
-        let payload = ClaudePayload {
-            model: request.model.clone(),
-            system: full_system,
-            messages: vec![
-                ChatMessage { role: "user".into(), content: request.current_result.clone() },
-                ChatMessage { role: "assistant".into(), content: request.current_result.clone() },
-                ChatMessage { role: "user".into(), content: request.feedback.clone() },
-            ],
-            max_tokens: 4096,
-            temperature: 0.5,
-        };
+    let (body, headers) = build_request_parts(
+        &request.provider,
+        &request.api_key,
+        &request.model,
+        &full_system,
+        vec![
+            ChatMessage { role: "user".into(), content: request.current_result.clone() },
+            ChatMessage { role: "assistant".into(), content: request.current_result.clone() },
+            ChatMessage { role: "user".into(), content: request.feedback.clone() },
+        ],
+    )?;
 
-        let mut h = HashMap::new();
-        h.insert("x-api-key", request.api_key.clone());
-        h.insert("anthropic-version", "2023-06-01".to_string());
-        h.insert("content-type", "application/json".to_string());
-
-        (serde_json::to_string(&payload).map_err(|e| e.to_string())?, h)
-    } else {
-        let payload = OpenAIPayload {
-            model: request.model.clone(),
-            messages: vec![
-                ChatMessage { role: "system".into(), content: full_system },
-                ChatMessage { role: "user".into(), content: request.current_result.clone() },
-                ChatMessage { role: "assistant".into(), content: request.current_result.clone() },
-                ChatMessage { role: "user".into(), content: request.feedback.clone() },
-            ],
-            stream: false,
-            temperature: 0.5,
-        };
-
-        let mut h = HashMap::new();
-        h.insert("Authorization", format!("Bearer {}", request.api_key));
-        h.insert("Content-Type", "application/json; charset=utf-8".to_string());
-        if request.provider == "OpenRouter" {
-            h.insert("HTTP-Referer", "http://localhost".to_string());
-            h.insert("X-Title", "TPlus".to_string());
-        }
-
-        (serde_json::to_string(&payload).map_err(|e| e.to_string())?, h)
-    };
-
-    let mut req = client.post(&request.api_url);
-    for (k, v) in &headers {
-        req = req.header(*k, v);
-    }
-
-    let response = req.body(body).send().await.map_err(|e| format!("Request failed: {}", e))?;
-
-    let status = response.status();
-    let response_text = response.text().await.map_err(|e| e.to_string())?;
-
-    if !status.is_success() {
-        return Err(format!("API Error {}: {}", status.as_u16(), &response_text[..200.min(response_text.len())]));
-    }
-
-    let json: serde_json::Value = serde_json::from_str(&response_text).map_err(|e| e.to_string())?;
-
-    let result = if request.provider == "Claude" {
-        json["content"][0]["text"].as_str().unwrap_or("").to_string()
-    } else {
-        json["choices"][0]["message"]["content"].as_str().unwrap_or("").to_string()
-    };
-
-    if result.is_empty() {
-        Err(format!("Empty response from API: {}", &response_text[..300.min(response_text.len())]))
-    } else {
-        Ok(result)
-    }
+    send_and_parse(&client, &request.api_url, body, headers, &request.provider).await
 }
 
 #[cfg(target_os = "windows")]

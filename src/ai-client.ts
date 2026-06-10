@@ -114,7 +114,12 @@ async function callAIBrowser(params: AICallParams): Promise<string> {
 
 export function countWords(text: string): number {
     const trimmed = text.trim().replace(/\s+/g, ' ')
-    return trimmed === '' ? 0 : trimmed.split(' ').length
+    if (trimmed === '') return 0
+    // Count CJK characters individually (each character is a "word")
+    const cjk = trimmed.match(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g)
+    const withoutCjk = trimmed.replace(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g, ' ').trim()
+    const latinWords = withoutCjk === '' ? 0 : withoutCjk.split(/\s+/).length
+    return (cjk?.length || 0) + latinWords
 }
 
 export async function refineAI(params: RefineAIParams): Promise<string> {

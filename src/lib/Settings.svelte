@@ -511,12 +511,12 @@
       </label>
 
       <label class="toggle-row">
-        <span>Start Hidden</span>
+        <span>{t($currentLanguage, "startHidden")}</span>
         <input type="checkbox" class="toggle" bind:checked={startHidden} />
       </label>
 
       <label class="toggle-row">
-        <span>Close on Click Outside</span>
+        <span>{t($currentLanguage, "closeOnClickOutside")}</span>
         <input
           type="checkbox"
           class="toggle"
@@ -568,6 +568,11 @@
       <button class="btn btn-secondary full-width" on:click={testConnection}>
         {testStatus || t($currentLanguage, "testConnection")}
       </button>
+    </div>
+
+    <!-- Version footer -->
+    <div class="version-footer">
+      TPlus v0.2.0
     </div>
   </div>
 </div>
@@ -837,5 +842,14 @@
     background: var(--accent);
     border-radius: 3px;
     transition: width 200ms ease;
+  }
+
+  .version-footer {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    padding: 12px 0 4px;
+    letter-spacing: 0.03em;
   }
 </style>

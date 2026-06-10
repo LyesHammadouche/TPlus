@@ -76,8 +76,10 @@
       : selectedText
     : "No text captured";
 
+  let shortcutInterval: ReturnType<typeof setInterval>;
+
   onMount(async () => {
-    setInterval(async () => {
+    shortcutInterval = setInterval(async () => {
       try {
         const triggered = await invoke<boolean>("check_shortcut");
         if (triggered && !isCapturing) {
@@ -103,6 +105,10 @@
     // Cross-webview sync is handled in overlay.ts (entry point)
     // It subscribes to settings-sync and tabs-sync events globally,
     // covering ALL scenarios: provider changes, API keys, custom URLs, etc.
+
+    return () => {
+      clearInterval(shortcutInterval);
+    };
   });
 
   let isCapturing = false;
@@ -439,7 +445,7 @@
       {#if state === "loading"}
         <div class="loading-overlay">
           <div class="loading-spinner"></div>
-          <span class="loading-label">{$settings.provider}</span>
+          <span class="loading-label">{lastPromptTitle || $settings.provider}</span>
         </div>
       {/if}
 
@@ -579,7 +585,7 @@
 
           <!-- Footer -->
           <div class="footer">
-            <span class="text-muted">{t($currentLanguage, "shortcuts")}</span>
+            <span class="text-muted">{$settings.hotkey} {t($currentLanguage, "shortcuts")}</span>
           </div>
         </div>
       {:else if state === "no-key"}
@@ -669,13 +675,16 @@
             >
             <span
               style="font-size: 11px; color: var(--text-secondary); line-height: 1.5; word-break: break-word; max-width: 360px;"
-              >{errorMessage}</span
+            >{errorMessage}</span
             >
           </div>
           <div class="separator"></div>
-          <div class="result-actions">
-            <button class="btn btn-secondary full-width" on:click={() => hideOverlay()}>
-              Close
+          <div class="result-actions" style="gap: 6px;">
+            <button class="btn btn-accent" style="flex:1;" on:click={backToMenu}>
+              {t($currentLanguage, "retry")}
+            </button>
+            <button class="btn btn-secondary" style="flex:1;" on:click={() => hideOverlay()}>
+              {t($currentLanguage, "close")}
             </button>
           </div>
         </div>
@@ -707,9 +716,9 @@
           <!-- Stats -->
           <div class="stats text-secondary">
             {resultStats.originalWords}
-            {t($currentLanguage, "words")} / {resultStats.originalChars} car. →
+            {t($currentLanguage, "words")} / {resultStats.originalChars} {t($currentLanguage, "charsShort")} →
             {resultStats.resultWords}
-            {t($currentLanguage, "words")} / {resultStats.resultChars} car.
+            {t($currentLanguage, "words")} / {resultStats.resultChars} {t($currentLanguage, "charsShort")}
           </div>
 
           <div class="separator"></div>
